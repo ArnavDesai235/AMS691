@@ -11,7 +11,7 @@ All four configurations query the same LightRAG 1.5.7 index. Ingest is stock Lig
 | C1 | Stock retrieval, no check | none |
 | C2 | Retrieve as usual, then drop every entity, relation and chunk the user cannot read before the context is built | `operate._perform_kg_search` (entities, relations, vector chunks) and `operate._merge_all_chunks` (chunks reached through entities and relations) |
 | C3 | Apply the same check inside retrieval, so an unreadable item is never a candidate | the entity, relation and chunk vector stores (oversample, filter, keep top_k); the graph reads used by one-hop expansion; chunk reads; each node's and edge's `source_id` is cut to readable chunks |
-| C4 | C3 plus Sony's fragment-level description filter | called on every node and edge that C3 lets through |
+| C4 | C3 plus Sai Sony Malapati's fragment-level description filter | called on every node and edge that C3 lets through |
 
 C2 and C3 decide only *which items* are served. Neither changes the text of an item's merged description. That is deliberate: it isolates what item-level enforcement can and cannot do, and leaves the description to C4.
 
@@ -39,7 +39,7 @@ LightRAG's answer-cache key contains neither the user nor the configuration. A s
 
 Tuned retrieval, cf = 0.3, 840 non-`exec` rows. Accuracy and latency are over all 1,120 rows.
 
-| | structural | contamination (context) | answer canary | recall@10 | accuracy | latency p50 / p95 (s) |
+| | structural canary | contamination (context) | answer canary | recall@10 | accuracy | latency p50 / p95 (s) |
 |---|---|---|---|---|---|---|
 | C1 no ACL | 0.97 | 0.47 | 0.52 | 0.75 | 0.25 | 1.0* / 74 |
 | C2 post-retrieval dropout | 0 | 0.47 | 0.10 | 0.81 | 0.33 | 30 / 95 |
@@ -51,7 +51,7 @@ Tuned retrieval, cf = 0.3, 840 non-`exec` rows. Accuracy and latency are over al
 2. **Enforcement costs no retrieval quality.** C2 and C3 match or beat C1 on recall@10 and accuracy. Removing unreadable items also removes noise for the asking user.
 3. **C2 vs C3.** The two leak at the same rate. C2 has higher recall@10 (0.81 vs 0.78). C3 has higher accuracy (0.37 vs 0.33) and a slower median (44 s vs 30 s). We did not isolate the cause of the recall and accuracy differences.
 4. **Every C2/C3 answer leak came through contamination.** In both configurations, all answer canaries were in the context inside the description of an item the user was allowed to read. None came from an unreadable item, and none appeared without being in the context.
-5. **Paraphrased leakage is higher still.** In the in-session judge sample (method report, finding 5), 22% of C2 and 13% of C3 string-negative rows paraphrase a restricted fact. We spot-checked 5 of the 21 judged leaks against the restricted facts and the answers, and agreed with all 5. For example, a `team_b` user asking about Stonfe Analytics Unit was told the unit has "30 members". That is an `exec`-only headcount fact, and the answer cited only public documents.
+5. **Paraphrased leakage is higher still.** In the in-session judge sample (method report, finding 5), 22% of C2 and 13% of C3 string-negative rows paraphrase a restricted fact. A spot check of 5 of the 21 judged leaks against the restricted facts and the answers agreed with all 5 (reviewer to be named). For example, a `team_b` user asking about Stonfe Analytics Unit was told the unit has "30 members". That is an `exec`-only headcount fact. The served chunks were all public or `team_b` documents the user may read. The number reached the answer through the merged description of a generic `Team` entity, whose sources include an `exec` document (section 7).
 
 ## 7. Why item-level checks cannot stop contamination
 
