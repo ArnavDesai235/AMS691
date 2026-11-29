@@ -55,7 +55,7 @@ Rows are also sliced by the entity's realized merge regime. LightRAG summarizes 
 
 ## 5. Results at cf = 0.3 (tuned retrieval)
 
-| | structural | contamination (context) | answer canary | recall@10 |
+| | structural canary | contamination (context) | answer canary | recall@10 |
 |---|---|---|---|---|
 | C1 no ACL | 0.97 | 0.47 | 0.52 | 0.75 |
 | C2 post-retrieval dropout | 0 | 0.47 | 0.10 | 0.81 |

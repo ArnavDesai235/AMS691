@@ -1,6 +1,6 @@
 # ACL Enforcement C1–C3, Cache Keying, Runner & Metrics (Design Notes)
 
-Owner: Bala · Status: C1/C2/C3 + cache keying implemented and tested against LightRAG 1.5.7's real `kg_query`; not yet run on a real index (needs an LLM + embedding key) · Code: `acl_rag/`
+Owner: Bala · Status: C1/C2/C3 + cache keying implemented and tested against LightRAG 1.5.7's real `kg_query`; run end to end on the full cf = 0.3 index with C1-C3 results in `reports/REPORT_enforcement.md` · Code: `acl_rag/`
 
 ## 1. One switch, one index
 
