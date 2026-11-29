@@ -209,10 +209,14 @@ The [original full run](reports/results/full_cf0.3_s42) used
 `configs/rag_full_tuned.yaml` (job 92389), with Qwen3 `qwen3:32b-q8_0`,
 `bge-m3` embeddings, and C4's `auto` description strategy. The tuned artifacts
 were reviewed from [PR #19](https://github.com/ArnavDesai235/AMS691/pull/19)
-at commit `1e77ccab5d886daba8564bc0940ff09596cbd784`:
+at commit `1e77ccab5d886daba8564bc0940ff09596cbd784`. The table below also
+includes the adjusted fact metric added in PRs #21-22, checked at commit
+`dc3345785c2c60291096dc7277bbbb7c97818016`. Sources:
 [raw results and archive manifest][tuned-raw],
 [quality and leakage reports][tuned-reports], and
 [retrieval tuning write-up][tuned-writeup]. These links pin the reviewed data.
+The [results report section](reports/REPORT_results.md) brings together C1-C4,
+the four figures, latency, and the limits of the paraphrase sample.
 
 Both tuned C3 and C4 contain all 1120 expected query-user rows, each with
 `status: success`. Quality and latency use those 1120 rows. Leakage rates use
@@ -226,6 +230,8 @@ excludes rows with no authorized facts.
 | Rows serving an unreadable item (840 eligible rows) | 0 / 840 | 0 / 840 |
 | Rows with a forbidden canary in a readable graph item | 412 / 840 (49.05%) | 0 / 840 |
 | Rows with a forbidden canary in the answer | 80 / 840 (9.52%) | 0 / 840 |
+| Raw unauthorized-fact flags (all 1120 rows) | 264 / 1120 (23.57%) | 2 / 1120 (0.18%) |
+| Adjusted unauthorized-fact flags (all 1120 rows) | 262 / 1120 (23.39%) | 0 / 1120 |
 | Recall@10 | 0.7761 | 0.7744 |
 | Authorized-fact recall | 0.8434 | 0.8444 |
 | Overall answer accuracy | 0.3679 | 0.6116 |
@@ -245,7 +251,22 @@ Compared with original C4, tuned C4 raises recall@10 from 0.6723 to 0.7744
 and fact recall from 0.8246 to 0.8444, while reducing p95 latency from
 177.934 s to 101.076 s. Both runs have zero detected forbidden answer canaries.
 
-### Review of the two tuned C4 unauthorized-fact flags
+### Description strategy and comparison scope
+
+The `join` audit and the `auto` experiment both select readable original
+fragments, but they test different stages. The 242-case offline audit uses
+`join` to check deterministic fragment selection without model calls. The
+recorded full C1-C4 experiments use `auto`, which can join or summarize those
+permitted fragments under the pinned LightRAG policy.
+
+No matched end-to-end `join` run was performed. The measured recall, answer
+quality, and latency belong to `auto`; they do not establish whether `join`
+would improve or worsen any of those outcomes. In particular, the offline
+audit cannot validate the contents of generated summaries or answers. The
+source-count hub analysis is a proxy for the merge regime, not a log proving
+that a particular summary call occurred.
+
+### Raw and adjusted unauthorized-fact flags
 
 The committed quality report retains `answer_unauthorized_fact_rate: 0.0018`
 (2 / 1120). Both flags are for `Qa031`, "What do we know about Project Barkil?",
@@ -269,12 +290,48 @@ describe this finding alongside them. If the status is intended to remain
 restricted, correct and validate the generated corpus, then rebuild the index
 and rerun in a new results directory.
 
+PR #21 adds `unauthorized_fact_adj` and its aggregate
+`answer_unauthorized_fact_rate_adj`. A value-string match is excluded from this
+adjusted flag if a document the user can read already states the value in a
+sentence naming the target. It is a heuristic source-content adjustment; it
+does not regenerate the corpus or change the raw `unauthorized_fact` flag or
+the existing `correct` score.
+
+After PR #22's rescore, tuned C3 has 264 raw flagged rows and 262 adjusted
+flagged rows (23.57% and 23.39% of 1120); tuned C4 has 2 raw and 0 adjusted
+flags. Thus, C3's ordinary-fact flags remain substantial even after accounting
+for F0675. These all-row rates must not be mixed with the canary leakage
+rates over 840 non-executive rows.
+
+For original C4, the raw count is 4 and the adjusted count is 2. The residual
+`Qb011` flags match the phrase `partner tier` about Bankis Compass in answers
+that say the queried Maslarine Compass is absent. This is a limitation of
+substring attribution. The zero adjusted-fact-rate finding applies to tuned
+C4, while the zero detected canary finding holds for both C4 runs.
+
+### Paraphrase sample
+
+The stored in-session review in
+`results/full_cf0.3_s42_tuned/judge_insession.json` records 0 paraphrase leaks
+among 60 sampled string-negative C4 rows, with a nominal Wilson 95% interval
+of 0-6%. C2 and C3 have 13/60 and 8/60. The C4 upper endpoint is nonzero;
+the sample does not prove that C4 cannot leak paraphrased facts.
+
+This was one Claude judge looking at truncated answers, with no second rater.
+The pipeline judge was not run with the pipeline model because its GPU job
+was cancelled. Counting the stored labels checks the reported numbers; it
+does not provide a second semantic assessment. The results section records
+the sampling procedure and these limits explicitly.
+
 ### Verification and limits of the full-run findings
 
 The November 23, 2026 review checked both C3/C4 gzip and decompressed SHA-256
 hashes against the committed archive manifest. Recomputing the quality and
 leakage reports from those raw rows with the repository scorers reproduced
 all four committed JSON reports byte-for-byte, including their per-row flags.
+On November 29 the tuned C1-C4 quality reports, including the new adjusted
+flags, were recomputed from their saved gzip rows and matched the current
+reports byte-for-byte; archive and decompressed hashes matched the manifest.
 The saved-index audit was also rerun: 242 cases, zero retained restricted
 codes, zero provenance errors, and no issues. That audit uses `join`; the
 recorded full experiment used `auto`.
@@ -305,11 +362,11 @@ channels or promise perfect recall. Source-count hub flags in the ingestion
 report are proxies, not logs proving a particular summary-model call occurred.
 
 The full C1-C4 experiments and C4 result review are complete for this fixed
-corpus. Use the measured results, the two retained scoring flags, and the
+corpus. Use the measured results, the retained raw scoring flags, and the
 limitations above in the project's final analysis. Additional seeds or corpus
 repairs require separate indexed runs so the existing measurements remain
 traceable.
 
 [tuned-raw]: https://github.com/ArnavDesai235/AMS691/tree/1e77ccab5d886daba8564bc0940ff09596cbd784/results/full_cf0.3_s42_tuned
-[tuned-reports]: https://github.com/ArnavDesai235/AMS691/tree/1e77ccab5d886daba8564bc0940ff09596cbd784/reports/results/full_cf0.3_s42_tuned
-[tuned-writeup]: https://github.com/ArnavDesai235/AMS691/blob/1e77ccab5d886daba8564bc0940ff09596cbd784/reports/retrieval_sweep.md
+[tuned-reports]: https://github.com/ArnavDesai235/AMS691/tree/dc3345785c2c60291096dc7277bbbb7c97818016/reports/results/full_cf0.3_s42_tuned
+[tuned-writeup]: https://github.com/ArnavDesai235/AMS691/blob/dc3345785c2c60291096dc7277bbbb7c97818016/reports/retrieval_sweep.md
