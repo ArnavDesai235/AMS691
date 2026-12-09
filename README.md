@@ -19,8 +19,6 @@ Tuned run, one corpus (seed 42, cross-tier fraction 0.3). Leakage is the share o
 
 C4's zero means no leak was detected by string matching, not that none is possible.
 
-![Leakage by configuration](reports/figures/fig1_leakage_cluster_ci.png)
-
 ## Layout
 
 | Path | Contents |
